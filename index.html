@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Private Browser</title>
+<style>
+  :root { --bg:#0d0d0d; --panel:#161616; --text:#f2f2f2; --muted:#9a9a9a; --accent:#4f8cff; --border:#2a2a2a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+  .wrap { width:100%; max-width:560px; }
+  h1 { font-size:28px; letter-spacing:-0.5px; margin-bottom:8px; }
+  p.sub { color:var(--muted); font-size:15px; line-height:1.5; margin-bottom:28px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:24px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:8px; }
+  input[type=text] { width:100%; background:#0d0d0d; border:1px solid var(--border); border-radius:10px; color:var(--text); font-size:16px; padding:13px 14px; outline:none; }
+  input[type=text]:focus { border-color:var(--accent); }
+  .row { display:flex; gap:10px; margin-top:14px; }
+  button { flex:1; border:0; border-radius:10px; padding:13px 10px; font-size:15px; font-weight:600; cursor:pointer; font-family:inherit; }
+  .primary { background:var(--accent); color:#fff; }
+  .ghost { background:#232323; color:var(--text); border:1px solid var(--border); }
+  .muse { width:100%; margin-top:10px; background:#fff; color:#111; }
+  .cloak { margin-top:20px; }
+  .cloak .opts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .opt { flex:0 0 auto; border:1px solid var(--border); background:#0d0d0d; color:var(--text); border-radius:999px; padding:8px 14px; font-size:13px; font-weight:500; cursor:pointer; }
+  .opt.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .note { margin-top:20px; font-size:13px; color:var(--muted); line-height:1.6; }
+  .note b { color:var(--text); }
+  .status { margin-top:14px; font-size:13px; color:var(--muted); min-height:18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Private Browser</h1>
+  <p class="sub">Open any site in a blank tab, disguised as something boring. Pop-ups must be allowed for this site.</p>
+  <div class="card">
+    <label for="url">Website address</label>
+    <input id="url" type="text" placeholder="muse.ai" value="muse.ai" autocomplete="off" spellcheck="false">
+    <div class="row">
+      <button class="primary" id="openCloaked">Open cloaked</button>
+      <button class="ghost" id="openDirect">Open directly</button>
+    </div>
+    <button class="muse" id="openMuse">Open Muse cloaked</button>
+    <div class="cloak">
+      <label>Disguise the tab as</label>
+      <div class="opts" id="cloakOpts">
+        <button class="opt on" data-title="Google Docs" data-icon="docs">Google Docs</button>
+        <button class="opt" data-title="Google Drive" data-icon="drive">Google Drive</button>
+        <button class="opt" data-title="Canvas" data-icon="canvas">Canvas</button>
+        <button class="opt" data-title="New Tab" data-icon="blank">New Tab</button>
+      </div>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+  <p class="note"><b>How this works:</b> "cloaked" opens the site inside a blank tab, so the tab looks like Google Docs. That hides it from anyone glancing at your screen, but it does not bypass your school's network filter. If the site is blocked by the filter, you'll still see a block page inside. If the tab comes up blank, that site refuses to load inside another page, use "open directly" instead.</p>
+</div>
+<script>
+  var icons = {
+    docs: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%234285F4'/%3E%3Crect x='6' y='6' width='12' height='2' fill='white'/%3E%3Crect x='6' y='10' width='12' height='2' fill='white'/%3E%3Crect x='6' y='14' width='8' height='2' fill='white'/%3E%3C/svg%3E",
+    drive: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2334A853'/%3E%3Cpath d='M12 6l5 9H7z' fill='white'/%3E%3C/svg%3E",
+    canvas: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23E7242C'/%3E%3Ctext x='12' y='16' font-size='11' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E",
+    blank: ""
+  };
+  var cloak = { title: "Google Docs", icon: icons.docs };
+  var statusEl = document.getElementById("status");
+  document.querySelectorAll(".opt").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".opt").forEach(function (b) { b.classList.remove("on"); });
+      btn.classList.add("on");
+      cloak = { title: btn.getAttribute("data-title"), icon: icons[btn.getAttribute("data-icon")] || "" };
+      statusEl.textContent = "Tab will disguise itself as " + cloak.title + ".";
+    });
+  });
+  function normalize(u) {
+    u = (u || "").trim();
+    if (!u) return "https://muse.ai";
+    if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+    return u;
+  }
+  function openCloaked(url) {
+    var win = window.open("about:blank", "_blank");
+    if (!win) {
+      statusEl.textContent = "Pop-up blocked. Allow pop-ups for this site, then try again.";
+      return;
+    }
+    var iconLink = cloak.icon ? '<link rel="icon" href="' + cloak.icon + '">' : "";
+    var html = "<!DOCTYPE html><html><head><title>" + cloak.title + "</title>" + iconLink +
+      "<style>html,body{margin:0;height:100%;overflow:hidden;background:#fff}iframe{border:0;width:100%;height:100%;display:block}</style></head>" +
+      "<body><iframe src=\"" + url.replace(/"/g, "&quot;") + "\" allowfullscreen></iframe></body></html>";
+    win.document.write(html);
+    win.document.close();
+    statusEl.textContent = "Opened in a blank tab as \"" + cloak.title + "\".";
+  }
+  function openDirect(url) {
+    var win = window.open(url, "_blank");
+    if (!win) statusEl.textContent = "Pop-up blocked. Allow pop-ups for this site, then try again.";
+  }
+  document.getElementById("openCloaked").addEventListener("click", function () {
+    openCloaked(normalize(document.getElementById("url").value));
+  });
+  document.getElementById("openDirect").addEventListener("click", function () {
+    openDirect(normalize(document.getElementById("url").value));
+  });
+  document.getElementById("openMuse").addEventListener("click", function () {
+    openCloaked("https://muse.ai");
+  });
+</script>
+</body>
+</html>
